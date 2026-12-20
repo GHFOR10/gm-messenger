@@ -111,7 +111,7 @@ function renderApp(){
     ${p?`<button class="ghost" onclick="reportUser('${p.id}')" title="ریپورت کاربر">🚩</button>`:''}
    </div>
    <div class="msgs" id="msgs">${msgs||'<div class="empty">هنوز پیامی نیست؛ اولین پیام را بفرستید 👋</div>'}</div>
-   ${replyTo?`<div class="replying"><span>↩ پاسخ به: ${esc((DB.messages.find(m=>m.id===replyTo)||{}).text||'')}</span><button class="ghost small" onclick="replyTo=null;render()">✕</button></div>`:''}
+   ${replyTo?(()=>{const rm=DB.messages.find(m=>m.id===replyTo)||{};return `<div class="replying"><span class="reply-bar"></span><span class="reply-info"><b>↩ پاسخ به ${esc(user(rm.sender)?.name||'')}</b><br>${esc(rm.deleted?'پیام حذف‌شده':rm.text||'')}</span><button class="ghost small" onclick="replyTo=null;render()">✕</button></div>`})():''}
    ${editing?`<div class="replying"><span>✏️ در حال ویرایش پیام</span><button class="ghost small" onclick="editing=null;render()">✕</button></div>`:''}
    ${canPost?`<div class="composer"><textarea id="composer" rows="1" placeholder="پیام…" onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendMsg()}"></textarea>
     <button class="send" onclick="sendMsg()">➤</button></div>`
@@ -131,13 +131,58 @@ function renderApp(){
   </aside>${main}</div>`;
  const box=$('#msgs');if(box)box.scrollTop=box.scrollHeight;
  const comp=$('#composer');if(comp&&(replyTo||editing))comp.focus();
+ initSwipe();
+}
+/* Telegram-style swipe-to-reply: drag a bubble sideways, release past the
+   threshold to reply. Vertical scrolling is left alone; a long-press
+   (no movement) opens the message actions instead. */
+function initSwipe(){
+ document.querySelectorAll('.msg[data-mid]').forEach(el=>{
+  let sx=0,sy=0,dx=0,dragging=false,locked=null,longTimer=null,longFired=false;
+  const icon=el.querySelector('.swipe-icon');
+  const reset=()=>{el.style.transition='transform .18s ease';el.style.transform='';
+   el.classList.remove('swipe-ready');if(icon)icon.style.opacity=0;dx=0;dragging=false;locked=null};
+  el.addEventListener('pointerdown',e=>{
+   if(e.target.closest('button,.react'))return;
+   sx=e.clientX;sy=e.clientY;dx=0;dragging=true;locked=null;longFired=false;
+   el.style.transition='none';
+   clearTimeout(longTimer);
+   longTimer=setTimeout(()=>{if(dragging&&Math.abs(dx)<8){longFired=true;
+    document.querySelectorAll('.msg.show-actions').forEach(x=>{if(x!==el)x.classList.remove('show-actions')});
+    el.classList.toggle('show-actions');if(navigator.vibrate)navigator.vibrate(15)}},500);
+  });
+  el.addEventListener('pointermove',e=>{
+   if(!dragging)return;
+   const mx=e.clientX-sx,my=e.clientY-sy;
+   if(locked===null&&(Math.abs(mx)>10||Math.abs(my)>10))
+    locked=Math.abs(mx)>Math.abs(my)?'x':'y';
+   if(locked!=='x'){if(locked==='y')clearTimeout(longTimer);return}
+   clearTimeout(longTimer);
+   dx=mx;
+   const capped=Math.sign(dx)*Math.min(Math.abs(dx)*0.85,90);
+   el.style.transform=`translateX(${capped}px)`;
+   const ready=Math.abs(dx)>=55;
+   el.classList.toggle('swipe-ready',ready);
+   if(icon){icon.style.opacity=Math.min(Math.abs(dx)/55,1);
+    icon.style[dx<0?'right':'left']='-34px';icon.style[dx<0?'left':'right']='auto';
+    icon.style.transform=`scale(${ready?1.25:0.9})`}
+   if(ready&&!el.dataset.buzzed){el.dataset.buzzed=1;if(navigator.vibrate)navigator.vibrate(10)}
+   if(!ready)delete el.dataset.buzzed;
+  });
+  const end=()=>{clearTimeout(longTimer);if(!dragging)return;
+   const shouldReply=locked==='x'&&Math.abs(dx)>=55&&!longFired;
+   const mid=el.dataset.mid;reset();delete el.dataset.buzzed;
+   if(shouldReply){replyTo=mid;editing=null;render()}};
+  el.addEventListener('pointerup',end);
+  el.addEventListener('pointercancel',()=>{clearTimeout(longTimer);reset()});
+ });
 }
 function msgHtml(m,c){const s=user(m.sender),mine=m.sender===meId;
  const rep=m.replyTo?DB.messages.find(x=>x.id===m.replyTo):null;
  const reacts=Object.entries(m.reactions).filter(([,v])=>v.length)
   .map(([e,v])=>`<span class="react ${v.includes(meId)?'me':''}" onclick="react('${m.id}','${e}')">${e} ${v.length}</span>`).join('');
  const ticks=mine?`<span class="tick">${m.readBy.length>1?'✓✓':'✓'}</span>`:'';
- return `<div class="msg ${mine?'mine':''}">
+ return `<div class="msg ${mine?'mine':''}" data-mid="${m.id}"><span class="swipe-icon">↩</span>
   ${c.type!=='private'&&!mine?`<div class="sender">${esc(s?s.name:'?')}${vTick(s)}</div>`:''}
   ${rep?`<div class="replybox">${esc(user(rep.sender)?.name||'')}: ${esc(rep.deleted?'پیام حذف‌شده':rep.text)}</div>`:''}
   <div class="txt">${esc(m.text)}</div>${reacts?`<div class="reacts">${reacts}</div>`:''}
