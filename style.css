@@ -34,7 +34,10 @@ a{color:var(--accent)}
 .chat-head{background:var(--panel);padding:9px 16px;display:flex;align-items:center;gap:11px;border-bottom:1px solid var(--border)}
 .chat-head .grow{flex:1;min-width:0}.sub{color:var(--muted);font-size:12px}
 .msgs{flex:1;overflow:auto;padding:18px;display:flex;flex-direction:column;gap:7px}
-.msg{max-width:min(620px,82%);background:var(--bubble);border-radius:14px 14px 14px 4px;padding:8px 11px 5px;align-self:flex-start;box-shadow:0 1px 2px #0005;position:relative}
+.msg{max-width:min(620px,82%);background:var(--bubble);border-radius:14px 14px 14px 4px;padding:8px 11px 5px;align-self:flex-start;box-shadow:0 1px 2px #0005;position:relative;touch-action:pan-y;will-change:transform;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.swipe-icon{position:absolute;top:50%;margin-top:-14px;width:28px;height:28px;border-radius:50%;background:var(--panel2);color:var(--accent);display:grid;place-items:center;font-size:15px;opacity:0;pointer-events:none;transition:transform .12s}
+.msg.swipe-ready{box-shadow:0 0 0 2px var(--accent),0 1px 2px #0005}
+.msg.show-actions .msg-actions{display:flex}
 .msg.mine{background:var(--mine);align-self:flex-end;border-radius:14px 14px 4px 14px}
 .msg .sender{color:var(--accent);font-size:12px;font-weight:bold;margin-bottom:2px}
 .msg .txt{white-space:pre-wrap;word-break:break-word;line-height:1.7;font-size:14.5px}
@@ -50,7 +53,10 @@ a{color:var(--accent)}
 .composer{background:var(--panel);padding:10px 14px;display:flex;gap:9px;align-items:flex-end}
 .composer textarea{resize:none;max-height:110px}
 .send{width:46px;height:46px;border-radius:50%;font-size:19px;flex:none;padding:0}
-.replying{background:var(--panel2);padding:7px 16px;font-size:13px;color:var(--muted);display:flex;justify-content:space-between}
+.replying{background:var(--panel);border-top:1px solid var(--border);padding:7px 16px;font-size:13px;color:var(--muted);display:flex;align-items:center;gap:10px}
+.reply-bar{width:3px;align-self:stretch;border-radius:3px;background:var(--accent);flex:none}
+.reply-info{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.6}
+.reply-info b{color:var(--accent);font-size:12.5px}
 .empty{margin:auto;text-align:center;color:var(--muted);line-height:2}
 .typing{color:var(--accent);font-size:12px}
 /* modal */
